@@ -1,38 +1,51 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import Link from "next/link";
+import { useAuth } from "@/components/context/AuthContext";
+import { useCart } from "@/components/context/CartContext";
+import { useToast } from "@/components/context/ToastContext";
 
 export default function ShopHomePage() {
+  const router = useRouter();
+  const { isAuthenticated } = useAuth();
+  const { addToCart } = useCart();
+  const { showToast } = useToast();
+
   const [newProducts, setNewProducts] = useState([]);
   const [topProducts, setTopProducts] = useState([]);
+  const [saleProducts, setSaleProducts] = useState([]);
   const [quickViewProduct, setQuickViewProduct] = useState(null);
 
   useEffect(() => {
+    const enrichWithCategory = async (products) => {
+      return Promise.all(
+        products.map(async (p) => {
+          try {
+            const catRes = await fetch(
+              `${process.env.NEXT_PUBLIC_API_URL}/showById/${p.cat_id}`,
+            );
+            const catData = await catRes.json();
+            return {
+              ...p,
+              category_name:
+                catData.data?.category_name || catData.category_name || "—",
+            };
+          } catch {
+            return { ...p, category_name: "—" };
+          }
+        }),
+      );
+    };
+
     const fetchProducts = async () => {
       try {
         const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/products`);
         const data = await res.json();
         const products = data.data || data;
 
-        // Fetch tên danh mục cho từng sản phẩm
-        const productsWithCategory = await Promise.all(
-          products.map(async (p) => {
-            try {
-              const catRes = await fetch(
-                `${process.env.NEXT_PUBLIC_API_URL}/showById/${p.cat_id}`,
-              );
-              const catData = await catRes.json();
-              return {
-                ...p,
-                category_name:
-                  catData.data?.category_name || catData.category_name || "—",
-              };
-            } catch {
-              return { ...p, category_name: "—" };
-            }
-          }),
-        );
+        const productsWithCategory = await enrichWithCategory(products);
 
         setNewProducts(productsWithCategory.slice(0, 4));
         setTopProducts(productsWithCategory.slice(4, 8));
@@ -40,63 +53,147 @@ export default function ShopHomePage() {
         console.error(err);
       }
     };
+
+    const fetchSaleProducts = async () => {
+      try {
+        const res = await fetch(
+          `${process.env.NEXT_PUBLIC_API_URL}/saleProducts/4`,
+        );
+        const data = await res.json();
+        const products = data.data || data;
+
+        const productsWithCategory = await enrichWithCategory(products);
+        setSaleProducts(productsWithCategory);
+      } catch (err) {
+        console.error(err);
+      }
+    };
+
     fetchProducts();
+    fetchSaleProducts();
   }, []);
+
   useEffect(() => {
     const handleKey = (e) => e.key === "Escape" && setQuickViewProduct(null);
     window.addEventListener("keydown", handleKey);
     return () => window.removeEventListener("keydown", handleKey);
   }, []);
-  const ProductCard = ({ product }) => (
-    <div className="product">
-      <div className="product-img">
-        <img
-          src={`${process.env.NEXT_PUBLIC_IMAGES_URL}${product.image}`}
-          alt={product.product_name}
-        />
-      </div>
-      <div className="product-body">
-        <p className="product-category" style={{ fontSize: "9px" }}>
-          {product.category_name || "—"}
-        </p>
-        <h3 className="product-name">
-          <Link href={`/products/${product.slug}`}>{product.product_name}</Link>
-        </h3>
-        <h4 className="product-price">
-          {Number(product.price).toLocaleString("vi-VN")} đ
-        </h4>
-        <div className="product-rating">
-          <i className="fa fa-star"></i>
-          <i className="fa fa-star"></i>
-          <i className="fa fa-star"></i>
-          <i className="fa fa-star"></i>
-          <i className="fa fa-star-o"></i>
+
+  const handleAddToCart = (product) => {
+    if (!isAuthenticated) {
+      const returnUrl = encodeURIComponent(window.location.pathname);
+      router.push(`/login?returnUrl=${returnUrl}`);
+      return;
+    }
+
+    const isOnSale = !!product.is_on_sale && product.sale_price;
+    addToCart({
+      id: product.id,
+      name: product.product_name,
+      price: isOnSale ? Number(product.sale_price) : Number(product.price),
+      image: `${process.env.NEXT_PUBLIC_IMAGES_URL}${product.image}`,
+    });
+
+    showToast(`Đã thêm "${product.product_name}" vào giỏ hàng!`);
+  };
+
+  const ProductCard = ({ product, onAddToCart }) => {
+    const isOnSale = !!product.is_on_sale && product.sale_price;
+    const percentOff = isOnSale
+      ? Math.round(((product.price - product.sale_price) / product.price) * 100)
+      : 0;
+
+    return (
+      <div className="product">
+        <div className="product-img" style={{ position: "relative" }}>
+          {isOnSale && (
+            <span
+              style={{
+                position: "absolute",
+                top: "10px",
+                left: "10px",
+                backgroundColor: "#D10024",
+                color: "#fff",
+                fontSize: "12px",
+                fontWeight: "700",
+                padding: "3px 8px",
+                borderRadius: "4px",
+                zIndex: 1,
+              }}
+            >
+              -{percentOff}%
+            </span>
+          )}
+          <img
+            src={`${process.env.NEXT_PUBLIC_IMAGES_URL}${product.image}`}
+            alt={product.product_name}
+          />
         </div>
-        <div className="product-btns">
-          <button className="add-to-wishlist">
-            <i className="fa fa-heart-o"></i>
-            <span className="tooltipp">Yêu thích</span>
-          </button>
-          <button className="add-to-compare">
-            <i className="fa fa-exchange"></i>
-            <span className="tooltipp">So sánh</span>
-          </button>
+        <div className="product-body">
+          <p className="product-category" style={{ fontSize: "9px" }}>
+            {product.category_name || "—"}
+          </p>
+          <h3 className="product-name">
+            <Link href={`/products/${product.slug}`}>
+              {product.product_name}
+            </Link>
+          </h3>
+          {isOnSale ? (
+            <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+              <h4 className="product-price" style={{ margin: 0 }}>
+                {Number(product.sale_price).toLocaleString("vi-VN")} đ
+              </h4>
+              <span
+                style={{
+                  fontSize: "13px",
+                  color: "#999",
+                  textDecoration: "line-through",
+                }}
+              >
+                {Number(product.price).toLocaleString("vi-VN")} đ
+              </span>
+            </div>
+          ) : (
+            <h4 className="product-price">
+              {Number(product.price).toLocaleString("vi-VN")} đ
+            </h4>
+          )}
+          <div className="product-rating">
+            <i className="fa fa-star"></i>
+            <i className="fa fa-star"></i>
+            <i className="fa fa-star"></i>
+            <i className="fa fa-star"></i>
+            <i className="fa fa-star-o"></i>
+          </div>
+          <div className="product-btns">
+            <button className="add-to-wishlist">
+              <i className="fa fa-heart-o"></i>
+              <span className="tooltipp">Yêu thích</span>
+            </button>
+            <button className="add-to-compare">
+              <i className="fa fa-exchange"></i>
+              <span className="tooltipp">So sánh</span>
+            </button>
+            <button
+              className="quick-view"
+              onClick={() => setQuickViewProduct(product)}
+            >
+              <i className="fa fa-eye"></i>
+              <span className="tooltipp">Xem nhanh</span>
+            </button>
+          </div>
+        </div>
+        <div className="add-to-cart">
           <button
-            className="quick-view"
-            onClick={() => setQuickViewProduct(product)}
+            className="add-to-cart-btn"
+            onClick={() => onAddToCart(product)}
           >
-            <i className="fa fa-eye"></i>
-            <span className="tooltipp">Xem nhanh</span>
+            <i className="fa fa-shopping-cart"></i> Thêm vào giỏ hàng
           </button>
         </div>
       </div>
-      <div className="add-to-cart">
-        <button className="add-to-cart-btn">
-          <i className="fa fa-shopping-cart"></i> Thêm vào giỏ hàng
-        </button>
-      </div>
-    </div>
-  );
+    );
+  };
 
   const ProductWidget = ({ product }) => (
     <div className="product-widget">
@@ -117,7 +214,8 @@ export default function ShopHomePage() {
       </div>
     </div>
   );
-  const QuickViewModal = ({ product, onClose }) => {
+
+  const QuickViewModal = ({ product, onClose, onAddToCart }) => {
     if (!product) return null;
     return (
       <div
@@ -147,7 +245,6 @@ export default function ShopHomePage() {
             position: "relative",
           }}
         >
-          {/* Nút đóng */}
           <button
             onClick={onClose}
             style={{
@@ -166,7 +263,6 @@ export default function ShopHomePage() {
             ×
           </button>
 
-          {/* Ảnh */}
           <div
             style={{
               width: "45%",
@@ -189,7 +285,6 @@ export default function ShopHomePage() {
             />
           </div>
 
-          {/* Thông tin */}
           <div style={{ width: "55%", padding: "36px 30px 30px" }}>
             <p
               style={{
@@ -224,7 +319,6 @@ export default function ShopHomePage() {
               {Number(product.price).toLocaleString("vi-VN")} đ
             </div>
 
-            {/* Sao */}
             <div
               style={{
                 marginBottom: "16px",
@@ -244,7 +338,6 @@ export default function ShopHomePage() {
               </span>
             </div>
 
-            {/* Mô tả */}
             <p
               style={{
                 fontSize: "14px",
@@ -259,7 +352,6 @@ export default function ShopHomePage() {
 
             <hr style={{ borderColor: "#eee", marginBottom: "20px" }} />
 
-            {/* Nút */}
             <div style={{ display: "flex", gap: "10px", flexWrap: "wrap" }}>
               <button
                 style={{
@@ -275,7 +367,10 @@ export default function ShopHomePage() {
                   cursor: "pointer",
                   letterSpacing: "0.5px",
                 }}
-                onClick={() => alert(`Đã thêm: ${product.product_name}`)}
+                onClick={() => {
+                  onAddToCart(product);
+                  onClose();
+                }}
               >
                 <i
                   className="fa fa-shopping-cart"
@@ -314,15 +409,16 @@ export default function ShopHomePage() {
       </div>
     );
   };
+
   return (
     <div>
-      {/* ← thêm Modal ở đây, ngoài tất cả section */}
       <QuickViewModal
         product={quickViewProduct}
         onClose={() => setQuickViewProduct(null)}
+        onAddToCart={handleAddToCart}
       />
 
-      {/* SHOP BANNERS - giữ nguyên */}
+      {/* SHOP BANNERS */}
       <div className="section">
         <div className="container">
           <div className="row">
@@ -415,7 +511,11 @@ export default function ShopHomePage() {
                 }}
               >
                 {newProducts.map((p) => (
-                  <ProductCard key={p.id} product={p} />
+                  <ProductCard
+                    key={p.id}
+                    product={p}
+                    onAddToCart={handleAddToCart}
+                  />
                 ))}
               </div>
             </div>
@@ -423,7 +523,7 @@ export default function ShopHomePage() {
         </div>
       </div>
 
-      {/* HOT DEAL - giữ nguyên */}
+      {/* HOT DEAL */}
       <div id="hot-deal" className="section">
         <div className="container">
           <div className="row">
@@ -500,7 +600,57 @@ export default function ShopHomePage() {
                 }}
               >
                 {topProducts.map((p) => (
-                  <ProductCard key={p.id} product={p} />
+                  <ProductCard
+                    key={p.id}
+                    product={p}
+                    onAddToCart={handleAddToCart}
+                  />
+                ))}
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* SALE PRODUCTS */}
+      <div className="section">
+        <div className="container">
+          <div className="row">
+            <div className="col-md-12">
+              <div className="section-title">
+                <h3 className="title">Sản Phẩm Sale</h3>
+                <div className="section-nav">
+                  <ul className="section-tab-nav tab-nav">
+                    <li className="active">
+                      <a href="#">Laptops</a>
+                    </li>
+                    <li>
+                      <a href="#">Smartphones</a>
+                    </li>
+                    <li>
+                      <a href="#">Cameras</a>
+                    </li>
+                    <li>
+                      <a href="#">Accessories</a>
+                    </li>
+                  </ul>
+                </div>
+              </div>
+            </div>
+            <div className="col-md-12">
+              <div
+                style={{
+                  display: "grid",
+                  gridTemplateColumns: "repeat(4, 1fr)",
+                  gap: "20px",
+                }}
+              >
+                {saleProducts.map((p) => (
+                  <ProductCard
+                    key={p.id}
+                    product={p}
+                    onAddToCart={handleAddToCart}
+                  />
                 ))}
               </div>
             </div>
@@ -526,7 +676,7 @@ export default function ShopHomePage() {
         </div>
       </div>
 
-      {/* NEWSLETTER - giữ nguyên */}
+      {/* NEWSLETTER */}
       <div id="newsletter" className="section">
         <div className="container">
           <div className="row">

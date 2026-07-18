@@ -32,16 +32,28 @@ export default function AdminProductsPage() {
   const handleDelete = async (id) => {
     if (!confirm("Bạn chắc chắn muốn xóa?")) return;
     try {
+      const token = localStorage.getItem("token");
       const res = await fetch(
-        `${process.env.NEXT_PUBLIC_BACKEND_URL}/api/products/${id}`,
-        { method: "DELETE" },
+        `${process.env.NEXT_PUBLIC_API_URL}/products/${id}`,
+        {
+          method: "DELETE",
+          headers: {
+            Authorization: `Bearer ${token}`,
+            Accept: "application/json",
+          },
+        },
       );
+
       if (res.ok) {
-        alert("Đã xóa!");
+        alert("Đã xóa sản phẩm!");
         fetchProducts();
+      } else {
+        const data = await res.json().catch(() => null);
+        alert(data?.message || `Xóa thất bại (lỗi ${res.status})`);
       }
     } catch (err) {
       console.error(err);
+      alert("Có lỗi xảy ra khi xóa sản phẩm.");
     }
   };
 
@@ -117,80 +129,124 @@ export default function AdminProductsPage() {
       </div>
 
       {/* Table */}
-      <table style={{ width: "100%", borderCollapse: "collapse" }}>
-        <thead>
-          <tr
-            style={{
-              backgroundColor: "#f8f9fa",
-              borderBottom: "2px solid #dee2e6",
-            }}
-          >
-            <th style={thStyle}>ID</th>
-            <th style={thStyle}>Hình ảnh</th>
-            <th style={thStyle}>Tên sản phẩm</th>
-            <th style={thStyle}>Giá</th>
-            <th style={thStyle}>Hành động</th>
-          </tr>
-        </thead>
-        <tbody>
-          {currentProducts.map((product) => (
+      <div style={{ overflowX: "auto" }}>
+        <table style={{ width: "100%", borderCollapse: "collapse" }}>
+          <thead>
             <tr
-              key={product.id}
-              style={{ borderBottom: "1px solid #eee" }}
-              onMouseEnter={(e) =>
-                (e.currentTarget.style.backgroundColor = "#fafafa")
-              }
-              onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = "")}
+              style={{
+                backgroundColor: "#f8f9fa",
+                borderBottom: "2px solid #dee2e6",
+              }}
             >
-              <td style={{ ...tdStyle, color: "#888", fontSize: "13px" }}>
-                {product.id}
-              </td>
-              <td style={tdStyle}>
-                <img
-                  src={
-                    product.image?.startsWith("http")
-                      ? product.image
-                      : `${process.env.NEXT_PUBLIC_IMAGES_URL}${product.image}`
-                  }
-                  alt="Ảnh"
-                  style={{
-                    width: "50px",
-                    height: "50px",
-                    objectFit: "cover",
-                    borderRadius: "6px",
-                  }}
-                  onError={(e) => (e.target.src = "/placeholder.png")}
-                />
-              </td>
-              <td style={{ ...tdStyle, fontWeight: "600" }}>
-                {product.name ||
-                  product.title ||
-                  product.product_name ||
-                  "Chưa có tên"}
-              </td>
-              <td style={{ ...tdStyle, color: "#D10024", fontWeight: "600" }}>
-                {Number(product.price).toLocaleString("vi-VN")} đ
-              </td>
-              <td style={tdStyle}>
-                <button
-                  onClick={() =>
-                    router.push(`/admin/products/edit/${product.id}`)
-                  }
-                  style={editBtnStyle}
-                >
-                  ✏️ Sửa
-                </button>
-                <button
-                  onClick={() => handleDelete(product.id)}
-                  style={deleteBtnStyle}
-                >
-                  🗑️ Xóa
-                </button>
-              </td>
+              <th style={thStyle}>ID</th>
+              <th style={thStyle}>Hình ảnh</th>
+              <th style={thStyle}>Tên sản phẩm</th>
+              <th style={thStyle}>Giá</th>
+              <th style={thStyle}>Số lượng</th>
+              <th style={thStyle}>Trạng thái</th>
+              <th style={thStyle}>Mô tả</th>
+              <th style={thStyle}>Hành động</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {currentProducts.map((product) => (
+              <tr
+                key={product.id}
+                style={{ borderBottom: "1px solid #eee" }}
+                onMouseEnter={(e) =>
+                  (e.currentTarget.style.backgroundColor = "#fafafa")
+                }
+                onMouseLeave={(e) =>
+                  (e.currentTarget.style.backgroundColor = "")
+                }
+              >
+                <td style={{ ...tdStyle, color: "#888", fontSize: "13px" }}>
+                  {product.id}
+                </td>
+                <td style={tdStyle}>
+                  <img
+                    src={
+                      product.image?.startsWith("http")
+                        ? product.image
+                        : `${process.env.NEXT_PUBLIC_IMAGES_URL}${product.image}`
+                    }
+                    alt="Ảnh"
+                    style={{
+                      width: "50px",
+                      height: "50px",
+                      objectFit: "cover",
+                      borderRadius: "6px",
+                    }}
+                    onError={(e) => (e.target.src = "/placeholder.png")}
+                  />
+                </td>
+                <td style={{ ...tdStyle, fontWeight: "600" }}>
+                  {product.product_name || "Chưa có tên"}
+                </td>
+                <td style={{ ...tdStyle, color: "#D10024", fontWeight: "600" }}>
+                  {Number(product.price).toLocaleString("vi-VN")} đ
+                </td>
+
+                {/* Số lượng */}
+                <td style={tdStyle}>{product.qty ?? 0}</td>
+
+                {/* Trạng thái: status = 1 (Hoạt động) | 0 (Ngừng bán) */}
+                <td style={tdStyle}>
+                  <span
+                    style={{
+                      padding: "4px 10px",
+                      borderRadius: "12px",
+                      fontSize: "12px",
+                      fontWeight: "600",
+                      backgroundColor:
+                        Number(product.status) === 1 ? "#e6f4ea" : "#fdecea",
+                      color:
+                        Number(product.status) === 1 ? "#1e7e34" : "#D10024",
+                    }}
+                  >
+                    {Number(product.status) === 1 ? "Hoạt động" : "Ngừng bán"}
+                  </span>
+                </td>
+
+                {/* Mô tả */}
+                <td style={{ ...tdStyle, maxWidth: "220px" }}>
+                  <span
+                    title={product.description}
+                    style={{
+                      display: "-webkit-box",
+                      WebkitLineClamp: 2,
+                      WebkitBoxOrient: "vertical",
+                      overflow: "hidden",
+                      textOverflow: "ellipsis",
+                      fontSize: "13px",
+                      color: "#555",
+                    }}
+                  >
+                    {product.description || "—"}
+                  </span>
+                </td>
+
+                <td style={tdStyle}>
+                  <button
+                    onClick={() =>
+                      router.push(`/admin/products/edit/${product.id}`)
+                    }
+                    style={editBtnStyle}
+                  >
+                    ✏️ Sửa
+                  </button>
+                  <button
+                    onClick={() => handleDelete(product.id)}
+                    style={deleteBtnStyle}
+                  >
+                    🗑️ Xóa
+                  </button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
 
       {/* Phân trang */}
       {totalPages > 1 && (

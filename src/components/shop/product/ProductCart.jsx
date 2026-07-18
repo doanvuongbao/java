@@ -1,7 +1,35 @@
 "use client";
 
+import { useRouter } from "next/navigation";
+import { useAuth } from "@/components/context/AuthContext";
+import { useCart } from "@/components/context/CartContext";
+import { useToast } from "@/components/context/ToastContext";
+
 export default function ProductCard({ product }) {
+  const router = useRouter();
+  const { isAuthenticated } = useAuth();
+  const { addToCart } = useCart();
+  const { showToast } = useToast();
+
   if (!product) return null;
+
+  const handleAddToCart = () => {
+    if (!isAuthenticated) {
+      const returnUrl = encodeURIComponent(window.location.pathname);
+      router.push(`/login?returnUrl=${returnUrl}`);
+      return;
+    }
+
+    addToCart({
+      id: product.id,
+      name: product.product_name,
+      price: product.price,
+      image: `${process.env.NEXT_PUBLIC_IMAGES_URL}${product.image}`,
+      discount: product.discount || 0,
+    });
+
+    showToast(`Đã thêm "${product.product_name}" vào giỏ hàng!`);
+  };
 
   return (
     <div className="card h-100 shadow-sm border-light">
@@ -25,10 +53,8 @@ export default function ProductCard({ product }) {
         )}
       </div>
 
-      {/* THÔNG TIN CHỮ & GIÁ */}
       <div className="card-body d-flex flex-column justify-content-between text-center">
         <div>
-          {/* Danh mục sản phẩm */}
           <p
             className="text-uppercase text-muted small mb-1 fw-semibold"
             style={{ letterSpacing: "0.5px", fontSize: "7px" }}
@@ -36,7 +62,6 @@ export default function ProductCard({ product }) {
             {product.category_name || "Uncategorized"}
           </p>
 
-          {/* Tên sản phẩm */}
           <h3
             className="card-title h6 fw-bold mb-2"
             style={{
@@ -59,7 +84,6 @@ export default function ProductCard({ product }) {
             </a>
           </h3>
 
-          {/* Giá tiền sản phẩm */}
           <p
             className="fw-bold mb-3"
             style={{ color: "#D10024", fontSize: "16px" }}
@@ -68,9 +92,8 @@ export default function ProductCard({ product }) {
           </p>
         </div>
 
-        {/* NÚT THÊM VÀO GIỎ HÀNG */}
         <button
-          onClick={() => alert(`Đã thêm vào giỏ: ${product.product_name}`)}
+          onClick={handleAddToCart}
           className="btn btn-dark w-100 fw-bold text-uppercase rounded-pill py-2"
           style={{
             fontSize: "12px",
@@ -78,12 +101,8 @@ export default function ProductCard({ product }) {
             border: "none",
             transition: "all 0.2s ease",
           }}
-          onMouseEnter={(e) => {
-            e.target.style.backgroundColor = "#D10024";
-          }}
-          onMouseLeave={(e) => {
-            e.target.style.backgroundColor = "#1E1F29";
-          }}
+          onMouseEnter={(e) => (e.target.style.backgroundColor = "#D10024")}
+          onMouseLeave={(e) => (e.target.style.backgroundColor = "#1E1F29")}
         >
           <i className="fa fa-shopping-cart me-2"></i> Thêm vào giỏ
         </button>

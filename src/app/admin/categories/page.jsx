@@ -1,10 +1,21 @@
 "use client";
 import { useState, useEffect } from "react";
+import { useRouter } from "next/navigation";
 import categoryServices from "@/services/categoryServices";
+import { useAuth } from "@/components/context/AuthContext";
 
 const PER_PAGE = 8;
 
+// Backend Laravel yêu cầu "status" là số 0 hoặc 1 (rule: required|in:0,1)
+// 1 = Hoạt động, 0 = Ngừng hoạt động.
+const STATUS_FIELD = "status";
+const STATUS_ACTIVE = 1;
+const STATUS_INACTIVE = 0;
+
 export default function AdminCategoriesPage() {
+  const router = useRouter();
+  const { user, isAuthenticated, loading: authLoading, logout } = useAuth();
+
   const [categories, setCategories] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -14,22 +25,66 @@ export default function AdminCategoriesPage() {
   const [showForm, setShowForm] = useState(false);
   const [editItem, setEditItem] = useState(null); // null = thêm mới
   const [formName, setFormName] = useState("");
+  const [formSlug, setFormSlug] = useState("");
+  const [formStatus, setFormStatus] = useState(STATUS_ACTIVE);
+  const [formParentId, setFormParentId] = useState(0); // 0 = không có danh mục cha
   const [formLoading, setFormLoading] = useState(false);
+
+  // Danh sách danh mục cha để chọn trong dropdown (parent_id = 0)
+  const [parentCategories, setParentCategories] = useState([]);
+
+  const slugify = (str) =>
+    str
+      .toLowerCase()
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .replace(/đ/g, "d")
+      .replace(/[^a-z0-9\s-]/g, "")
+      .trim()
+      .replace(/\s+/g, "-");
+
+  // Trạng thái đang được cập nhật nhanh (toggle) để disable nút trong lúc chờ
+  const [togglingId, setTogglingId] = useState(null);
 
   useEffect(() => {
     fetchCategories();
+    fetchParentCategories();
   }, []);
+
+  useEffect(() => {
+    // Đợi AuthContext load xong (đọc localStorage) rồi mới quyết định điều hướng,
+    // tránh redirect nhầm ngay khi vừa reload trang trong lúc chưa kịp đọc token.
+    if (!authLoading && !isAuthenticated) {
+      router.push("/admin/login");
+    }
+  }, [authLoading, isAuthenticated, router]);
+
+  const handleLogout = () => {
+    logout();
+    router.push("/admin/login");
+  };
+
+  // Khi API báo 401 (hết hạn token) / 403 (không đủ quyền) thì đăng xuất
+  // để người dùng đăng nhập lại
+  const handleAuthError = (err) => {
+    if (err.status === 401 || err.status === 403) {
+      handleLogout();
+      alert(
+        "Phiên đăng nhập đã hết hạn hoặc không đủ quyền. Vui lòng đăng nhập lại.",
+      );
+      return true;
+    }
+    return false;
+  };
 
   const fetchCategories = async () => {
     try {
       setLoading(true);
       const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/categories`);
       const json = await res.json();
-      console.log("RAW JSON:", json);
       const list = Array.isArray(json)
         ? json
         : json.categories || json.data || [];
-      console.log("item[0]:", list[0]);
       setCategories(list);
     } catch (err) {
       setError(err.message);
@@ -38,15 +93,37 @@ export default function AdminCategoriesPage() {
     }
   };
 
+  const fetchParentCategories = async () => {
+    try {
+      const res = await fetch(
+        `${process.env.NEXT_PUBLIC_API_URL}/parentCategories`,
+      );
+      const json = await res.json();
+      const list = Array.isArray(json) ? json : json.data || [];
+      setParentCategories(list);
+    } catch {
+      // Không chặn cả trang nếu lỗi -> chỉ đơn giản là dropdown sẽ trống
+      setParentCategories([]);
+    }
+  };
+
   const openCreate = () => {
     setEditItem(null);
     setFormName("");
+    setFormSlug("");
+    setFormStatus(STATUS_ACTIVE);
+    setFormParentId(0);
     setShowForm(true);
   };
 
   const openEdit = (cat) => {
     setEditItem(cat);
     setFormName(cat.category_name || "");
+    setFormSlug(cat.slug || "");
+    setFormStatus(
+      Number(cat[STATUS_FIELD]) === 0 ? STATUS_INACTIVE : STATUS_ACTIVE,
+    );
+    setFormParentId(Number(cat.parent_id) || 0);
     setShowForm(true);
   };
 
@@ -54,23 +131,39 @@ export default function AdminCategoriesPage() {
     setShowForm(false);
     setEditItem(null);
     setFormName("");
+    setFormSlug("");
+    setFormStatus(STATUS_ACTIVE);
+    setFormParentId(0);
+  };
+
+  const handleNameChange = (value) => {
+    setFormName(value);
+    // Chỉ tự sinh slug khi đang thêm mới và người dùng chưa tự gõ slug riêng
+    if (!editItem) setFormSlug(slugify(value));
   };
 
   const handleSubmit = async () => {
     if (!formName.trim()) return alert("Vui lòng nhập tên danh mục!");
     try {
       setFormLoading(true);
+      const payload = {
+        category_name: formName,
+        slug: formSlug.trim() || slugify(formName),
+        [STATUS_FIELD]: Number(formStatus),
+        // 0 = danh mục gốc, không có cha
+        parent_id: Number(formParentId) || 0,
+      };
       if (editItem) {
-        await categoryServices.update(editItem.id, { category_name: formName });
+        await categoryServices.update(editItem.id, payload);
         alert("Đã cập nhật!");
       } else {
-        await categoryServices.create({ category_name: formName });
+        await categoryServices.create(payload);
         alert("Đã thêm!");
       }
       closeForm();
       fetchCategories();
     } catch (err) {
-      alert("Lỗi: " + err.message);
+      if (!handleAuthError(err)) alert("Lỗi: " + err.message);
     } finally {
       setFormLoading(false);
     }
@@ -83,7 +176,26 @@ export default function AdminCategoriesPage() {
       alert("Đã xóa!");
       fetchCategories();
     } catch (err) {
-      alert("Lỗi: " + err.message);
+      if (!handleAuthError(err)) alert("Lỗi: " + err.message);
+    }
+  };
+
+  const toggleStatus = async (cat) => {
+    const isCurrentlyActive = Number(cat[STATUS_FIELD]) !== 0;
+    const nextStatus = isCurrentlyActive ? STATUS_INACTIVE : STATUS_ACTIVE;
+    try {
+      setTogglingId(cat.id);
+      await categoryServices.update(cat.id, { [STATUS_FIELD]: nextStatus });
+      setCategories((prev) =>
+        prev.map((c) =>
+          c.id === cat.id ? { ...c, [STATUS_FIELD]: nextStatus } : c,
+        ),
+      );
+    } catch (err) {
+      if (!handleAuthError(err))
+        alert("Lỗi khi đổi trạng thái: " + err.message);
+    } finally {
+      setTogglingId(null);
     }
   };
 
@@ -126,6 +238,10 @@ export default function AdminCategoriesPage() {
   if (error)
     return <div style={{ padding: "20px", color: "red" }}>Lỗi: {error}</div>;
 
+  // Đang đợi AuthContext xác định trạng thái đăng nhập, hoặc đang điều hướng
+  // sang trang login -> không render nội dung trang quản lý
+  if (authLoading || !isAuthenticated) return null;
+
   return (
     <div style={{ padding: "20px" }}>
       {/* Header */}
@@ -154,32 +270,86 @@ export default function AdminCategoriesPage() {
         </button>
       </div>
 
-      {/* Form thêm/sửa */}
+      {/* Modal thêm/sửa */}
       {showForm && (
-        <div style={formBoxStyle}>
-          <h4 style={{ margin: "0 0 12px", fontSize: "15px" }}>
-            {editItem ? "✏️ Sửa danh mục" : "➕ Thêm danh mục mới"}
-          </h4>
-          <div style={{ display: "flex", gap: "10px", alignItems: "center" }}>
-            <input
-              type="text"
-              placeholder="Tên danh mục..."
-              value={formName}
-              onChange={(e) => setFormName(e.target.value)}
-              onKeyDown={(e) => e.key === "Enter" && handleSubmit()}
-              style={inputStyle}
-              autoFocus
-            />
-            <button
-              onClick={handleSubmit}
-              disabled={formLoading}
-              style={saveBtnStyle}
+        <div style={overlayStyle} onClick={closeForm}>
+          <div style={modalStyle} onClick={(e) => e.stopPropagation()}>
+            <h3 style={modalTitleStyle}>
+              {editItem ? "Sửa danh mục" : "Thêm danh mục"}
+            </h3>
+
+            <div style={fieldStyle}>
+              <label style={labelStyle}>Tên danh mục</label>
+              <input
+                type="text"
+                placeholder="Ví dụ: Giày thể thao nam"
+                value={formName}
+                onChange={(e) => handleNameChange(e.target.value)}
+                style={modalInputStyle}
+                autoFocus
+              />
+            </div>
+
+            <div style={fieldStyle}>
+              <label style={labelStyle}>Slug</label>
+              <input
+                type="text"
+                placeholder="giay-the-thao-nam"
+                value={formSlug}
+                onChange={(e) => setFormSlug(e.target.value)}
+                style={modalInputStyle}
+              />
+            </div>
+
+            <div style={fieldStyle}>
+              <label style={labelStyle}>Danh mục cha</label>
+              <select
+                value={formParentId}
+                onChange={(e) => setFormParentId(Number(e.target.value))}
+                style={modalInputStyle}
+              >
+                <option value={0}>-- Không có (danh mục gốc) --</option>
+                {parentCategories
+                  .filter((p) => !editItem || p.id !== editItem.id)
+                  .map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.category_name}
+                    </option>
+                  ))}
+              </select>
+            </div>
+
+            <div style={fieldStyle}>
+              <label style={labelStyle}>Trạng thái</label>
+              <select
+                value={formStatus}
+                onChange={(e) => setFormStatus(Number(e.target.value))}
+                style={modalInputStyle}
+              >
+                <option value={STATUS_ACTIVE}>Hoạt động</option>
+                <option value={STATUS_INACTIVE}>Ngừng hoạt động</option>
+              </select>
+            </div>
+
+            <div
+              style={{
+                display: "flex",
+                justifyContent: "flex-end",
+                gap: "10px",
+                marginTop: "20px",
+              }}
             >
-              {formLoading ? "Đang lưu..." : editItem ? "Cập nhật" : "Thêm"}
-            </button>
-            <button onClick={closeForm} style={cancelBtnStyle}>
-              Hủy
-            </button>
+              <button onClick={closeForm} style={modalCancelBtnStyle}>
+                Hủy
+              </button>
+              <button
+                onClick={handleSubmit}
+                disabled={formLoading}
+                style={modalSaveBtnStyle}
+              >
+                {formLoading ? "Đang lưu..." : "Lưu"}
+              </button>
+            </div>
           </div>
         </div>
       )}
@@ -196,6 +366,7 @@ export default function AdminCategoriesPage() {
             <th style={thStyle}>ID</th>
             <th style={thStyle}>Tên danh mục</th>
             <th style={thStyle}>Slug</th>
+            <th style={thStyle}>Trạng thái</th>
             <th style={{ ...thStyle, textAlign: "right" }}>Hành động</th>
           </tr>
         </thead>
@@ -203,7 +374,7 @@ export default function AdminCategoriesPage() {
           {currentCategories.length === 0 ? (
             <tr>
               <td
-                colSpan={4}
+                colSpan={5}
                 style={{ textAlign: "center", padding: "40px", color: "#aaa" }}
               >
                 Chưa có danh mục nào
@@ -212,6 +383,8 @@ export default function AdminCategoriesPage() {
           ) : (
             currentCategories.map((cat) => {
               const catName = cat.category_name || "Chưa có tên";
+              const isActive = Number(cat[STATUS_FIELD]) !== 0;
+              const isToggling = togglingId === cat.id;
               return (
                 <tr
                   key={cat.id}
@@ -238,6 +411,21 @@ export default function AdminCategoriesPage() {
                   </td>
                   <td style={{ ...tdStyle, color: "#888", fontSize: "13px" }}>
                     {cat.slug || "—"}
+                  </td>
+                  <td style={tdStyle}>
+                    <button
+                      onClick={() => toggleStatus(cat)}
+                      disabled={isToggling}
+                      style={statusBtnStyle(isActive, isToggling)}
+                      title="Bấm để đổi trạng thái"
+                    >
+                      ●{" "}
+                      {isToggling
+                        ? "Đang lưu..."
+                        : isActive
+                          ? "Hoạt động"
+                          : "Ngừng hoạt động"}
+                    </button>
                   </td>
                   <td style={{ ...tdStyle, textAlign: "right" }}>
                     <button onClick={() => openEdit(cat)} style={editBtnStyle}>
@@ -339,6 +527,78 @@ const addBtnStyle = {
   cursor: "pointer",
   fontSize: "14px",
 };
+const logoutBtnStyle = {
+  padding: "8px 14px",
+  backgroundColor: "#f5f5f5",
+  color: "#555",
+  border: "1px solid #ddd",
+  borderRadius: "6px",
+  cursor: "pointer",
+  fontSize: "13px",
+};
+const overlayStyle = {
+  position: "fixed",
+  inset: 0,
+  backgroundColor: "rgba(20, 24, 32, 0.5)",
+  display: "flex",
+  alignItems: "center",
+  justifyContent: "center",
+  zIndex: 100,
+};
+const modalStyle = {
+  backgroundColor: "#fff",
+  borderRadius: "14px",
+  padding: "28px 30px 24px",
+  width: "440px",
+  maxWidth: "90vw",
+  boxShadow: "0 12px 40px rgba(0,0,0,0.25)",
+};
+const modalTitleStyle = {
+  margin: "0 0 20px",
+  fontSize: "22px",
+  fontWeight: "700",
+};
+const fieldStyle = { marginBottom: "16px" };
+const labelStyle = {
+  display: "block",
+  fontSize: "14px",
+  fontWeight: "600",
+  color: "#555",
+  marginBottom: "6px",
+};
+const modalInputStyle = {
+  width: "100%",
+  padding: "11px 14px",
+  fontSize: "14px",
+  border: "1px solid #ddd",
+  borderRadius: "8px",
+  outline: "none",
+  boxSizing: "border-box",
+  backgroundColor: "#fff",
+  color: "#333",
+};
+const modalSaveBtnStyle = {
+  padding: "10px 22px",
+  backgroundColor: "#1a73e8",
+  color: "white",
+  border: "none",
+  borderRadius: "8px",
+  cursor: "pointer",
+  fontSize: "14px",
+  fontWeight: "600",
+  whiteSpace: "nowrap",
+};
+const modalCancelBtnStyle = {
+  padding: "10px 18px",
+  backgroundColor: "#f0f1f3",
+  color: "#333",
+  border: "none",
+  borderRadius: "8px",
+  cursor: "pointer",
+  fontSize: "14px",
+  fontWeight: "500",
+};
+
 const saveBtnStyle = {
   padding: "8px 18px",
   backgroundColor: "#1a73e8",
@@ -347,6 +607,7 @@ const saveBtnStyle = {
   borderRadius: "6px",
   cursor: "pointer",
   fontSize: "14px",
+  fontWeight: "600",
   whiteSpace: "nowrap",
 };
 const cancelBtnStyle = {
@@ -384,6 +645,13 @@ const formBoxStyle = {
   padding: "16px 20px",
   marginBottom: "20px",
 };
+const formTitleStyle = {
+  margin: "0 0 14px",
+  fontSize: "15px",
+  fontWeight: "700",
+  display: "flex",
+  alignItems: "center",
+};
 const inputStyle = {
   flex: 1,
   padding: "8px 12px",
@@ -392,7 +660,27 @@ const inputStyle = {
   borderRadius: "6px",
   outline: "none",
 };
+const selectStyle = {
+  padding: "8px 12px",
+  fontSize: "14px",
+  border: "1px solid #ddd",
+  borderRadius: "6px",
+  outline: "none",
+  backgroundColor: "#fff",
+};
 const badgeStyle = { marginRight: "6px" };
+
+const statusBtnStyle = (isActive, isToggling) => ({
+  padding: "5px 12px",
+  fontSize: "12.5px",
+  fontWeight: "600",
+  border: "none",
+  borderRadius: "20px",
+  cursor: isToggling ? "not-allowed" : "pointer",
+  opacity: isToggling ? 0.6 : 1,
+  backgroundColor: isActive ? "#e3f7ea" : "#fdeaea",
+  color: isActive ? "#1c8c4f" : "#c23a3a",
+});
 
 const pgBtn = (isActive, isDisabled) => ({
   minWidth: "38px",

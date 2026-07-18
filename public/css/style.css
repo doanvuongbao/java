@@ -2255,3 +2255,368 @@ textarea.input {
     margin-top: 10px;
   }
 }
+/* //dăng kí */
+.rf-wrapper {
+  min-height: 100vh;
+  background: #f5f5f5;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2.5rem 1rem;
+}
+
+.rf-card {
+  background: #fff;
+  border-radius: 14px;
+  box-shadow: 0 4px 24px rgba(0, 0, 0, 0.1);
+  padding: 3.5rem 5rem 3rem;
+  width: 100%;
+  max-width: 1000px;
+}
+
+.rf-title {
+  color: #cc1a1a;
+  font-size: 2.4rem;
+  font-weight: 700;
+  text-align: center;
+  margin: 0 0 2.5rem;
+  letter-spacing: -0.5px;
+}
+
+.rf-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1.5rem 2rem;
+}
+
+.rf-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.rf-field.full {
+  grid-column: 1 / -1;
+}
+
+.rf-field label {
+  font-size: 0.92rem;
+  font-weight: 600;
+  color: #444;
+  letter-spacing: 0.02em;
+}
+
+.rf-field input[type="text"],
+.rf-field input[type="email"],
+.rf-field input[type="password"],
+.rf-field input[type="tel"],
+.rf-field input[type="date"] {
+  border: 1.5px solid #d1d5db;
+  border-radius: 8px;
+  padding: 0.85rem 1.1rem;
+  font-size: 1.05rem;
+  outline: none;
+  transition:
+    border-color 0.2s,
+    box-shadow 0.2s;
+  background: #fff;
+  color: #111;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.rf-field input:focus {
+  border-color: #cc1a1a;
+  box-shadow: 0 0 0 3px rgba(204, 26, 26, 0.1);
+}
+
+.rf-field input.error {
+  border-color: #e24b4a;
+}
+
+.rf-field small {
+  color: #e24b4a;
+  font-size: 0.82rem;
+}
+
+.rf-gender {
+  border: 1.5px solid #d1d5db;
+  border-radius: 8px;
+  padding: 0.85rem 1.1rem;
+  display: flex;
+  align-items: center;
+  gap: 2rem;
+  background: #fff;
+  box-sizing: border-box;
+}
+
+.rf-gender label {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 1.05rem;
+  font-weight: 400;
+  color: #333;
+  cursor: pointer;
+}
+
+.rf-gender input[type="radio"] {
+  accent-color: #cc1a1a;
+  width: 18px;
+  height: 18px;
+}
+
+.rf-file-label {
+  border: 1.5px solid #d1d5db;
+  border-radius: 8px;
+  padding: 0.8rem 1.1rem;
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  cursor: pointer;
+  background: #fff;
+  transition: border-color 0.2s;
+}
+
+.rf-file-label:hover {
+  border-color: #cc1a1a;
+}
+
+.rf-file-label input[type="file"] {
+  display: none;
+}
+
+.rf-file-btn {
+  background: #f0f0f0;
+  border: 1px solid #ccc;
+  border-radius: 4px;
+  padding: 0.25rem 0.9rem;
+  font-size: 0.95rem;
+  color: #333;
+  white-space: nowrap;
+}
+
+.rf-file-name {
+  font-size: 0.95rem;
+  color: #888;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rf-img-preview {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 2px solid #cc1a1a;
+  flex-shrink: 0;
+}
+
+.rf-alert {
+  border-radius: 8px;
+  padding: 0.75rem 1.1rem;
+  font-size: 0.95rem;
+  margin-bottom: 1rem;
+  grid-column: 1 / -1;
+}
+
+.rf-alert.success {
+  background: #f0fdf4;
+  color: #166534;
+  border: 1px solid #bbf7d0;
+}
+
+.rf-alert.danger {
+  background: #fef2f2;
+  color: #991b1b;
+  border: 1px solid #fecaca;
+}
+
+.rf-submit {
+  grid-column: 1 / -1;
+  display: flex;
+  justify-content: center;
+  margin-top: 0.75rem;
+}
+
+.rf-btn {
+  background: #fff;
+  border: 2px solid #1a1a1a;
+  border-radius: 50px;
+  font-weight: 700;
+  font-size: 1.15rem;
+  padding: 0.85rem 5.5rem;
+  color: #111;
+  cursor: pointer;
+  transition:
+    background 0.2s,
+    color 0.2s,
+    border-color 0.2s;
+}
+
+.rf-btn:hover:not(:disabled) {
+  background: #cc1a1a;
+  color: #fff;
+  border-color: #cc1a1a;
+}
+
+.rf-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.rf-login-link {
+  text-align: center;
+  margin-top: 1.5rem;
+  font-size: 1rem;
+  color: #555;
+  grid-column: 1 / -1;
+}
+
+.rf-login-link a {
+  color: #cc1a1a;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.rf-login-link a:hover {
+  text-decoration: underline;
+}
+
+@media (max-width: 700px) {
+  .rf-card {
+    padding: 2rem 1.25rem;
+  }
+  .rf-grid {
+    grid-template-columns: 1fr;
+  }
+  .rf-field.full,
+  .rf-submit,
+  .rf-login-link {
+    grid-column: 1;
+  }
+}
+/* login */
+.login-container {
+  min-height: 100vh;
+  background: #f5f5f5;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
+.login-card {
+  width: 420px;
+  background: #fff;
+  padding: 35px;
+  border-radius: 16px;
+  box-shadow: 0 5px 20px rgba(0, 0, 0, 0.08);
+}
+
+.login-card h2 {
+  font-size: 38px;
+  font-weight: 700;
+  color: #d10024;
+  margin-bottom: 8px;
+}
+
+.sub-title {
+  color: #888;
+  margin-bottom: 25px;
+}
+
+.form-group {
+  margin-bottom: 18px;
+}
+
+.form-group label,
+.password-header label {
+  font-weight: 600;
+  display: block;
+  margin-bottom: 8px;
+}
+
+.form-group input,
+.password-box input {
+  width: 100%;
+  height: 50px;
+  border: 2px solid #ddd;
+  border-radius: 10px;
+  padding: 0 15px;
+  font-size: 15px;
+}
+
+.form-group input:focus,
+.password-box input:focus {
+  border-color: #d10024;
+  outline: none;
+}
+
+.password-header {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+
+.password-header a {
+  color: #d10024;
+  text-decoration: none;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.password-box {
+  position: relative;
+}
+
+.eye-btn {
+  position: absolute;
+  right: 15px;
+  top: 50%;
+  transform: translateY(-50%);
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  font-size: 18px;
+}
+
+.remember-box {
+  margin: 15px 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.login-btn {
+  width: 100%;
+  height: 50px;
+  background: #d10024;
+  color: #fff;
+  border: none;
+  border-radius: 10px;
+  font-size: 17px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.login-btn:hover {
+  background: #000;
+}
+
+.register-link {
+  text-align: center;
+  margin-top: 20px;
+}
+
+.register-link a {
+  color: #d10024;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.error-text,
+.error-message {
+  color: #d10024;
+  margin-top: 5px;
+}

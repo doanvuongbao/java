@@ -2,10 +2,11 @@ import Link from "next/link";
 import { adminMenu } from "@/data/adminMenu";
 
 const icons = {
-  Dashboard: "📊",
-  Products: "📦",
-  Categories: "🗂️",
-  Orders: "🛒",
+  "Bảng điều khiển": "📊",
+  "Quản lý thương hiệu": "🏷️",
+  "Quản lý danh mục": "🗂️",
+  "Quản lý sản phẩm": "📦",
+  "Quản lý đơn hàng": "🛒",
 };
 
 export default function Sidebar() {

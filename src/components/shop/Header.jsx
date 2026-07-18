@@ -1,7 +1,185 @@
 "use client";
+import { useState, useEffect } from "react";
+import { useRouter } from "next/navigation";
+import Link from "next/link";
 import Menu from "./Menu";
+import { useAuth } from "@/components/context/AuthContext";
+import { useCart } from "@/components/context/CartContext";
+
+const linkStyle = {
+  color: "inherit",
+  textDecoration: "none",
+  fontSize: "12px",
+};
+
+function AuthLinks() {
+  const { isAuthenticated, user, loading, logout } = useAuth();
+  const router = useRouter();
+
+  const handleLogout = () => {
+    logout();
+    router.push("/login");
+  };
+
+  if (loading) return null;
+
+  if (isAuthenticated) {
+    return (
+      <>
+        <li>
+          <Link href="/profile" style={linkStyle}>
+            <i
+              className="fa fa-user-o"
+              style={{ color: "#D10024", marginRight: "5px" }}
+            ></i>
+            {user?.name || user?.username || "Người dùng"}
+          </Link>
+        </li>
+        <li>
+          <button
+            onClick={handleLogout}
+            style={{
+              ...linkStyle,
+              background: "none",
+              border: "none",
+              padding: 0,
+              cursor: "pointer",
+            }}
+          >
+            <i
+              className="fa fa-sign-out"
+              style={{ color: "#D10024", marginRight: "5px" }}
+            ></i>
+            Đăng xuất
+          </button>
+        </li>
+      </>
+    );
+  }
+
+  return (
+    <>
+      <li>
+        <Link href="/login" style={linkStyle}>
+          <i
+            className="fa fa-user-o"
+            style={{ color: "#D10024", marginRight: "5px" }}
+          ></i>
+          Đăng nhập
+        </Link>
+      </li>
+      <li>
+        <Link href="/register" style={linkStyle}>
+          <i
+            className="fa fa-user-plus"
+            style={{ color: "#D10024", marginRight: "5px" }}
+          ></i>
+          Đăng ký
+        </Link>
+      </li>
+    </>
+  );
+}
+
+function SearchBar() {
+  const router = useRouter();
+  const [categories, setCategories] = useState([]);
+  const [keyword, setKeyword] = useState("");
+  const [categoryId, setCategoryId] = useState("0");
+
+  useEffect(() => {
+    fetch(`${process.env.NEXT_PUBLIC_API_URL}/activeCategories`)
+      .then((res) => res.json())
+      .then((data) => setCategories(data?.data || data || []))
+      .catch(() => setCategories([]));
+  }, []);
+
+  const handleSearch = () => {
+    const params = new URLSearchParams();
+    if (keyword.trim()) params.set("keyword", keyword.trim());
+    if (categoryId && categoryId !== "0") params.set("category_id", categoryId);
+    router.push(`/products?${params.toString()}`);
+  };
+
+  const handleKeyDown = (e) => {
+    if (e.key === "Enter") handleSearch();
+  };
+
+  return (
+    <div
+      style={{
+        display: "flex",
+        flexDirection: "row",
+        alignItems: "center",
+        border: "1px solid #e4e4e4",
+        borderRadius: "40px",
+        overflow: "hidden",
+        width: "500px",
+        background: "white",
+      }}
+    >
+      <select
+        value={categoryId}
+        onChange={(e) => setCategoryId(e.target.value)}
+        style={{
+          border: "none",
+          outline: "none",
+          padding: "0 15px",
+          height: "40px",
+          background: "white",
+          cursor: "pointer",
+          borderRight: "1px solid #e4e4e4",
+          fontSize: "14px",
+          maxWidth: "160px",
+        }}
+      >
+        <option value="0">All Categories</option>
+        {categories.map((c) => (
+          <option key={c.id} value={c.id}>
+            {c.category_name || c.name}
+          </option>
+        ))}
+      </select>
+
+      <input
+        type="text"
+        placeholder="Search here"
+        value={keyword}
+        onChange={(e) => setKeyword(e.target.value)}
+        onKeyDown={handleKeyDown}
+        style={{
+          border: "none",
+          outline: "none",
+          padding: "0 15px",
+          height: "40px",
+          flex: 1,
+          fontSize: "14px",
+        }}
+      />
+
+      <button
+        onClick={handleSearch}
+        style={{
+          background: "#D10024",
+          color: "white",
+          border: "none",
+          padding: "0 30px",
+          height: "40px",
+          borderRadius: "0 40px 40px 0",
+          cursor: "pointer",
+          fontWeight: "700",
+          fontSize: "14px",
+        }}
+      >
+        Search
+      </button>
+    </div>
+  );
+}
 
 export default function Header() {
+  const { totalItems } = useCart();
+
   return (
     <header id="header" style={{ fontFamily: "sans-serif" }}>
       {/* --- 1. TOP HEADER --- */}
@@ -30,14 +208,7 @@ export default function Header() {
             }}
           >
             <li>
-              <a
-                href="#"
-                style={{
-                  color: "inherit",
-                  textDecoration: "none",
-                  fontSize: "12px",
-                }}
-              >
+              <a href="#" style={linkStyle}>
                 <i
                   className="fa fa-phone"
                   style={{ color: "#D10024", marginRight: "5px" }}
@@ -46,14 +217,7 @@ export default function Header() {
               </a>
             </li>
             <li>
-              <a
-                href="#"
-                style={{
-                  color: "inherit",
-                  textDecoration: "none",
-                  fontSize: "12px",
-                }}
-              >
+              <a href="#" style={linkStyle}>
                 <i
                   className="fa fa-envelope-o"
                   style={{ color: "#D10024", marginRight: "5px" }}
@@ -62,14 +226,7 @@ export default function Header() {
               </a>
             </li>
             <li>
-              <a
-                href="#"
-                style={{
-                  color: "inherit",
-                  textDecoration: "none",
-                  fontSize: "12px",
-                }}
-              >
+              <a href="#" style={linkStyle}>
                 <i
                   className="fa fa-map-marker"
                   style={{ color: "#D10024", marginRight: "5px" }}
@@ -89,14 +246,7 @@ export default function Header() {
             }}
           >
             <li>
-              <a
-                href="#"
-                style={{
-                  color: "inherit",
-                  textDecoration: "none",
-                  fontSize: "12px",
-                }}
-              >
+              <a href="#" style={linkStyle}>
                 <i
                   className="fa fa-dollar"
                   style={{ color: "#D10024", marginRight: "5px" }}
@@ -104,22 +254,7 @@ export default function Header() {
                 USD
               </a>
             </li>
-            <li>
-              <a
-                href="#"
-                style={{
-                  color: "inherit",
-                  textDecoration: "none",
-                  fontSize: "12px",
-                }}
-              >
-                <i
-                  className="fa fa-user-o"
-                  style={{ color: "#D10024", marginRight: "5px" }}
-                ></i>{" "}
-                My Account
-              </a>
-            </li>
+            <AuthLinks />
           </ul>
         </div>
       </div>
@@ -139,7 +274,6 @@ export default function Header() {
             paddingRight: "15px",
           }}
         >
-          {/* LOGO */}
           <div className="header-logo">
             <a href="/" className="logo">
               <img
@@ -150,69 +284,9 @@ export default function Header() {
             </a>
           </div>
 
-          {/* SEARCH BAR */}
-          <div
-            style={{
-              display: "flex",
-              flexDirection: "row",
-              alignItems: "center",
-              border: "1px solid #e4e4e4",
-              borderRadius: "40px",
-              overflow: "hidden",
-              width: "500px",
-              background: "white",
-            }}
-          >
-            <select
-              style={{
-                border: "none",
-                outline: "none",
-                padding: "0 15px",
-                height: "40px",
-                background: "white",
-                cursor: "pointer",
-                borderRight: "1px solid #e4e4e4",
-                fontSize: "14px",
-              }}
-            >
-              <option value="0">All Categories</option>
-              <option value="1">Laptops</option>
-              <option value="2">Smartphones</option>
-            </select>
+          <SearchBar />
 
-            <input
-              type="text"
-              placeholder="Search here"
-              style={{
-                border: "none",
-                outline: "none",
-                padding: "0 15px",
-                height: "40px",
-                flex: 1,
-                fontSize: "14px",
-              }}
-            />
-
-            <button
-              style={{
-                background: "#D10024",
-                color: "white",
-                border: "none",
-                padding: "0 30px",
-                height: "40px",
-                borderRadius: "0 40px 40px 0",
-                cursor: "pointer",
-                fontWeight: "700",
-                fontSize: "14px",
-              }}
-            >
-              Search
-            </button>
-          </div>
-
-          {/* WISHLIST & CART */}
           <div style={{ display: "flex", alignItems: "center", gap: "30px" }}>
-            {/* Wishlist */}
             <div style={{ position: "relative" }}>
               <a
                 href="#"
@@ -250,7 +324,6 @@ export default function Header() {
               </a>
             </div>
 
-            {/* Cart */}
             <div style={{ position: "relative" }}>
               <a
                 href="/cart"
@@ -286,7 +359,7 @@ export default function Header() {
                     fontWeight: "700",
                   }}
                 >
-                  3
+                  {totalItems}
                 </div>
               </a>
             </div>
@@ -294,12 +367,12 @@ export default function Header() {
         </div>
       </div>
 
-      {/* --- 3. NEW NAVIGATION NAVIGATION (Thay thế hoàn toàn phần menu dọc/cũ bằng menu động mới) --- */}
+      {/* --- 3. NEW NAVIGATION --- */}
       <div
         id="navigation"
         style={{
           background: "#FFFFFF",
-          borderBottom: "3px solid #D10024", // Viền đỏ đặc trưng ở dưới cùng thanh điều hướng
+          borderBottom: "3px solid #D10024",
           borderTop: "1px solid #E4E4E4",
         }}
       >
@@ -307,7 +380,6 @@ export default function Header() {
           className="container"
           style={{ maxWidth: "1200px", margin: "0 auto", padding: "0 15px" }}
         >
-          {/* Gọi Menu động gồm: Trang chủ - Sản phẩm - Bài viết - Liên hệ */}
           <Menu />
         </div>
       </div>

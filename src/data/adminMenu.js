@@ -1,6 +1,7 @@
 export const adminMenu = [
-  { label: "Dashboard", href: "/admin" },
-  { label: "Products", href: "/admin/products" },
-  { label: "Categories", href: "/admin/categories" },
-  { label: "Orders", href: "/admin/orders" },
+  { label: "Bảng điều khiển", href: "/admin" },
+  { label: "Quản lý thương hiệu", href: "/admin/brands" },
+  { label: "Quản lý danh mục", href: "/admin/categories" },
+  { label: "Quản lý sản phẩm", href: "/admin/products" },
+  { label: "Quản lý đơn hàng", href: "/admin/orders" },
 ];

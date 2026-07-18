@@ -6,6 +6,7 @@ const API_CONFIG = {
   },
   TIMEOUT: 10000,
 };
+
 export default API_CONFIG;
 // export const API_CONFIG = {
 //     BASE_URL: 'http://localhost:1337/api',
